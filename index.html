@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tailscale free plan checker: will your tailnet stay on Personal ($0)?</title>
+<meta name="description" content="Enter your users, tagged servers, ephemeral minutes and use case: see whether the Tailscale Personal plan still covers you, and the monthly cost if it does not. Limits read on tailscale.com/pricing on 29 November 2026.">
+<link rel="canonical" href="https://ricco020.github.io/tailscale-free-plan-check/">
+<style>
+:root{--ink:#14201b;--paper:#f3efe4;--line:#c9c0a8;--ok:#2f6b3a;--warn:#a5491f;--accent:#1e4d6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 Georgia,"Iowan Old Style",serif}
+main{max-width:760px;margin:0 auto;padding:32px 20px 60px}
+h1{font:700 2rem/1.15 "Courier New",monospace;letter-spacing:-.02em;margin:0 0 12px}
+h2{font:700 1.15rem "Courier New",monospace;margin:32px 0 8px;border-bottom:2px solid var(--ink);padding-bottom:4px}
+fieldset{border:1px solid var(--line);padding:16px;margin:16px 0;background:#fbf9f3}
+label{display:block;margin:10px 0 4px;font-weight:700}
+input[type=number]{width:120px;padding:6px;font:inherit;border:1px solid var(--ink);background:#fff}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0}
+#out{border-left:6px solid var(--accent);background:#fff;padding:14px 18px;margin:18px 0}
+#out.ok{border-color:var(--ok)}#out.no{border-color:var(--warn)}
+#verdict{font:700 1.2rem "Courier New",monospace;margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+td,th{border:1px solid var(--line);padding:6px 8px;text-align:left}
+small,.src{color:#4d5a53;font-size:.88rem}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<h1>Will my tailnet stay on the free Tailscale plan?</h1>
+<p>Tailscale counts <strong>people</strong>, not machines. This checker runs the four limits of the Personal plan against your setup and, if you pass one, shows what the way out costs per month. Everything runs in your browser, nothing is sent anywhere.</p>
+
+<form id="f" onsubmit="return false">
+<fieldset>
+<label for="users">People who log in to the tailnet</label>
+<input id="users" type="number" min="1" value="1">
+<label for="tagged">Tagged resources (servers, exit nodes, subnet routers running under a tag)</label>
+<input id="tagged" type="number" min="0" value="0">
+<label for="eph">Ephemeral minutes per month (CI runners, Kubernetes pods)</label>
+<input id="eph" type="number" min="0" value="0">
+<label for="groups">ACL groups you need</label>
+<input id="groups" type="number" min="0" value="0">
+<label for="mullvad">Devices that should use Mullvad exit nodes</label>
+<input id="mullvad" type="number" min="0" value="0">
+<div class="row"><input id="biz" type="checkbox"><label for="biz" style="margin:0">Business or client work (commercial use)</label></div>
+</fieldset>
+</form>
+
+<div id="out"><p id="verdict"></p><ul id="why"></ul><p id="cost"></p></div>
+
+<h2>The limits this checker uses</h2>
+<table>
+<tr><th>Personal plan ($0, "Free forever")</th><th>Value</th></tr>
+<tr><td>Users</td><td>Up to 6</td></tr>
+<tr><td>User devices (laptops, phones)</td><td>Unlimited</td></tr>
+<tr><td>ACL groups</td><td>Up to 3</td></tr>
+<tr><td>Tagged resources</td><td>50, then $1 per month each</td></tr>
+<tr><td>Ephemeral resources</td><td>1,000 minutes per month</td></tr>
+<tr><td>Use</td><td>Non-commercial</td></tr>
+<tr><th>Paid options</th><th>List price</th></tr>
+<tr><td>Standard</td><td>$8 per user per month, unlimited users, up to 10 ACL groups, 1,000 ephemeral minutes</td></tr>
+<tr><td>Premium</td><td>$18 per user per month, up to 300 ACL groups, 10,000 ephemeral minutes</td></tr>
+<tr><td>Mullvad add-on</td><td>$5 per month for every 5 devices</td></tr>
+</table>
+<p class="src">Source: <a href="https://tailscale.com/pricing">tailscale.com/pricing</a>, read on 29 November 2026. Tailscale has changed these limits before: check the pricing page before you rely on one. Extra ephemeral minutes are "contact sales" on that page, so the checker flags them without a price.</p>
+
+<h2>Past the limit, the third way</h2>
+<p>Above 6 users, the alternative to paying per user is to self-host the control server with Headscale, which the official Tailscale apps can connect to, with no user cap. The full breakdown, five real household and team setups, and what each way out costs: <a href="https://www.vpnsmith.com/en/blog/is-tailscale-free">VPNSmith's guide to whether Tailscale is free</a>.</p>
+
+<p><small>Independent tool, not affiliated with Tailscale Inc. Source on <a href="https://github.com/ricco020/tailscale-free-plan-check">GitHub</a>.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function n(id){const v=parseInt($(id).value,10);return isNaN(v)||v<0?0:v}
+function run(){
+  const u=Math.max(1,n('users')),t=n('tagged'),e=n('eph'),g=n('groups'),m=n('mullvad'),biz=$('biz').checked;
+  const why=[];let free=true;
+  if(biz){free=false;why.push('Commercial use: the Personal plan is for non-commercial use only.')}
+  if(u>6){free=false;why.push(u+' users: the Personal plan stops at 6.')}
+  if(g>3){free=false;why.push(g+' ACL groups: Personal allows 3, Standard 10, Premium 300.')}
+  let addon=0;
+  if(t>50){addon+=(t-50);why.push((t-50)+' tagged resources over the 50 included, at $1 each per month.')}
+  if(m>0){const packs=Math.ceil(m/5);addon+=packs*5;why.push('Mullvad for '+m+' device(s): '+packs+' pack(s) of 5 at $5 per month.')}
+  const prem=(g>10)||(e>1000);
+  if(e>1000){why.push(e+' ephemeral minutes: over the 1,000 included in Personal and Standard. Premium includes 10,000'+(e>10000?', above that Tailscale says contact sales.':'.'))}
+  if(free&&e<=1000){
+    $('out').className='ok';
+    $('verdict').textContent=addon?'Free plan still works, with paid add-ons':'Your setup fits the free Personal plan';
+    if(!why.length)why.push('No limit reached: up to 6 users, unlimited personal devices, 50 tagged resources.');
+    $('cost').textContent='Estimated Tailscale bill: $'+addon+' per month at list price.';
+  }else{
+    $('out').className='no';
+    const plan=prem?'Premium':'Standard',per=prem?18:8;
+    const base=(free&&!prem)?0:u*per;
+    $('verdict').textContent=(free&&!prem)?'Free plan, but ephemeral minutes need a plan change':'Your setup needs a paid plan: '+plan;
+    $('cost').textContent=(free&&!prem)?'Tailscale lists extra ephemeral minutes as contact sales.':'Estimated Tailscale bill: '+u+' x $'+per+' = $'+base+(addon?' + $'+addon+' add-ons = $'+(base+addon):'')+' per month at list price. Self-hosting Headscale removes the per-user fee, you pay for the server only.';
+  }
+  $('why').innerHTML='';why.forEach(w=>{const li=document.createElement('li');li.textContent=w;$('why').appendChild(li)});
+}
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',run));run();
+</script>
+</body>
+</html>
